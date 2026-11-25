@@ -4,6 +4,7 @@ import { Label, Separator } from "radix-ui";
 import { errorMessage } from "@/api";
 import { useTheme, type ThemePreference } from "@/app/theme";
 import { LogoutButton } from "@/app/LogoutButton";
+import { useSession } from "@/app/session";
 import { PlanSection } from "./PlanSection";
 import { SupportSection } from "./SupportSection";
 import {
@@ -74,6 +75,8 @@ export function SettingsScreen() {
   const [iconIngredient, setIconIngredient] = useState<Pick<Ingredient, "id" | "name" | "imageUrl"> | null>(null);
   const { theme, setTheme } = useTheme();
   const version = useServerVersion();
+  // Billing on means this is the hosted service, not a self-hosted server.
+  const hosted = useSession()?.session.features.billing ?? false;
   const status = useSaveStatus(update.isPending, update.isSuccess, update.submittedAt);
   // One-way latch: did this screen ever show its skeleton? Sections fade in only
   // when they replace it; a first paint that already has data is left to the
@@ -199,7 +202,7 @@ export function SettingsScreen() {
         <p className={styles.about}>
           Rakumi{version.data ? ` v${version.data}` : ""}
           <br />
-          Self-hosted. Your pantry stays on your own server.
+          {hosted ? "Hosted by Rakumi. We run the server and keep backups." : "Self-hosted. Your pantry stays on your own server."}
           <br />
           UI icons by{" "}
           <a href="https://phosphoricons.com" target="_blank" rel="noreferrer">
