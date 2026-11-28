@@ -29,6 +29,45 @@ keep the same list.
 **Archived** recipes have no UI. They do not appear in any list and have no
 status control.
 
+## Import a recipe from a link
+
+You can copy a recipe from a web page. The page must have recipe data in
+schema.org format. Most recipe sites do.
+
+1. On the Recipes tab, tap **Import from link**.
+2. Paste the link in **Recipe link**, then tap **Import**.
+3. The recipe editor opens with the recipe filled in. A message at the top says
+   **Imported from** and the name of the site.
+4. Check each ingredient line. Each line shows the text from the page. A line the
+   app could not match shows **Pick an ingredient for** and the name it read. The
+   search box has that name already. Pick an ingredient, or create one.
+5. Tap **Save recipe**.
+
+Nothing is saved until you tap **Save recipe**.
+
+The import fills in the title, description, photo link, author, cuisine, yield,
+servings, times, meal types, tags, equipment, and nutrition. It also fills in the
+ingredient lines (amount, unit, prep note, **Optional**, **Does not scale**) and
+the steps. A section name on the page becomes the step group. The app links an
+ingredient to the first step that names it, with the whole amount. If a later step
+uses part of it, add that link and split the amount in the editor.
+
+The import does not fill in ingredient groups, spice level, storage notes, or
+leftover days. Add them by hand if you want them.
+
+If the page has no recipe data, or the app cannot open it, the sheet shows an
+error. Add the recipe by hand, or try another link.
+
+If you already have a recipe from the same link, the sheet shows **You already
+have this recipe** with a link to each one. Tap **Import anyway** to continue.
+
+When you pick an ingredient that has another name than the one on the page, the
+app saves the page name as an [alias](ingredients.md#the-ingredient-page) of that ingredient when you
+save the recipe. The next import matches it at once.
+
+Scripts can use `POST /api/v1/recipes/import`. It returns a draft and saves
+nothing. See the [REST API](../reference/rest-api.md).
+
 ## Read a recipe
 
 The recipe page shows the photo, time, base yield, tags, and a link to the

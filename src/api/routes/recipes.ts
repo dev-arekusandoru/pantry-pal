@@ -5,6 +5,8 @@ import {
   createRecipeSchema,
   deleteRecipeResultSchema,
   idOrSlugParamSchema,
+  importRecipeInputSchema,
+  recipeImportSchema,
   recipeSearchResultSchema,
   recipeStatusHistorySchema,
   recipeViewSchema,
@@ -16,6 +18,7 @@ import {
   updateRecipeSchema,
 } from "../../schemas/recipes.js";
 import { ruleCheckSchema } from "../../schemas/rules.js";
+import { importRecipe } from "../../services/recipeImport.js";
 import {
   createRecipe,
   deleteRecipe,
@@ -80,6 +83,28 @@ const createRecipeRoute = createRoute({
 
 const createRecipeHandler: RouteHandler<typeof createRecipeRoute, AppEnv> = (c) =>
   c.json(createRecipe(c.var.ctx, c.req.valid("json")), 201);
+
+const importRecipeRoute = createRoute({
+  method: "post",
+  path: "/recipes/import",
+  tags: ["recipes"],
+  summary: "Import a recipe from a link",
+  description:
+    "Opens a recipe web page and returns a DRAFT. Nothing is saved: send the draft to `POST /recipes` to keep it. The page must have schema.org/Recipe data (JSON-LD). Each ingredient line is parsed into `qty`, `qtyMax`, `unit`, `name`, `prepNote`, `optional` and `scalingExempt`. `match` names the household ingredient that fits, or is null. Nothing creates an ingredient: for a null `match`, find or create one, then send its id in the saved recipe. `steps[].links` lists the ingredient lines that each step names. `existing` lists household recipes that have the same source link; the draft is returned anyway. " +
+    "Errors: 400 for a link that is not http or https. 422 when the page cannot be used; `error.details.reason` is `no_recipe` (no readable recipe data), `not_html` (not a web page), `fetch_failed` (network error, time out after 10 seconds, or a status that is not 2xx; `details.status` when known), `too_large` (more than 5 MB) or `blocked_address` (the link points to a private or local address).",
+  request: {
+    body: { content: json(importRecipeInputSchema), required: true },
+  },
+  responses: {
+    200: {
+      description: "Recipe draft and household recipes with the same source link",
+      content: json(recipeImportSchema),
+    },
+  },
+});
+
+const importRecipeHandler: RouteHandler<typeof importRecipeRoute, AppEnv> = async (c) =>
+  c.json(await importRecipe(c.var.ctx, c.req.valid("json").url), 200);
 
 const getRecipeRoute = createRoute({
   method: "get",
@@ -222,6 +247,7 @@ const scaledIngredientsHandler: RouteHandler<typeof scaledIngredientsRoute, AppE
 export function registerRecipeRoutes(app: OpenAPIHono<AppEnv>): void {
   app.openapi(listRecipesRoute, listRecipesHandler);
   app.openapi(createRecipeRoute, createRecipeHandler);
+  app.openapi(importRecipeRoute, importRecipeHandler);
   app.openapi(getRecipeRoute, getRecipeHandler);
   app.openapi(updateRecipeRoute, updateRecipeHandler);
   app.openapi(deleteRecipeRoute, deleteRecipeHandler);

@@ -163,16 +163,17 @@ export function normalizeUnit(raw: string | null | undefined): string | null {
   if (trimmed === "t") return "tsp";
 
   const key = trimmed.toLowerCase().replaceAll(".", "").replace(/\s+/g, " ");
-  const direct = ALIASES[key];
+  const own = (name: string): string | undefined => (Object.hasOwn(ALIASES, name) ? ALIASES[name] : undefined);
+  const direct = own(key);
   if (direct !== undefined) return direct;
 
   // Generic plural fallback for aliases that are not listed explicitly.
   if (key.endsWith("es")) {
-    const singular = ALIASES[key.slice(0, -2)];
+    const singular = own(key.slice(0, -2));
     if (singular !== undefined) return singular;
   }
   if (key.endsWith("s")) {
-    const singular = ALIASES[key.slice(0, -1)];
+    const singular = own(key.slice(0, -1));
     if (singular !== undefined) return singular;
   }
   return null;

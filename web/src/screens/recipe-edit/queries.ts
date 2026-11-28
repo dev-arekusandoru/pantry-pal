@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { client, qk, unwrap, type components } from "@/api";
+import type { RecipeImport } from "./importDraft";
 
 /** Payload the editor sends; `links` reference lines by index in `ingredients`. */
 export interface RecipeSaveInput {
@@ -14,6 +15,13 @@ export interface RecipeSaveInput {
   notes: string | null;
   sourceName: string | null;
   sourceUrl: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  author: string | null;
+  cuisine: string | null;
+  yieldText: string | null;
+  /** Create from an import only; an edit leaves nutrition alone. */
+  nutrition?: components["schemas"]["NutritionInfo"];
   ingredients: Array<{
     ingredientId: string;
     alternatives: Array<{ ingredientId: string }>;
@@ -65,4 +73,29 @@ export function useTagSuggestions() {
     queryFn: () => unwrap(client.GET("/recipes", { params: { query: { limit: 200 } } })),
     select: (d) => [...new Set(d.items.flatMap((recipe) => recipe.tags))].sort((a, b) => a.localeCompare(b)),
   });
+}
+
+/** Reads a recipe page. Nothing is saved; the result is a draft for the editor. */
+export function useImportRecipe() {
+  return useMutation({
+    mutationFn: (url: string) => unwrap(client.POST("/recipes/import", { body: { url } })),
+    // The import sheet shows the error itself.
+    meta: { silent: true },
+  });
+}
+
+/** Saves the parsed name of an imported line as an alias. Best effort: every failure is ignored. */
+export async function saveAliases(candidates: Array<{ ingredientId: string; alias: string }>): Promise<void> {
+  for (const { ingredientId, alias } of candidates) {
+    try {
+      await unwrap(
+        client.POST("/ingredients/{id}/aliases", {
+          params: { path: { id: ingredientId } },
+          body: { alias },
+        }),
+      );
+    } catch {
+      // A duplicate (409) or any other error is not worth a message.
+    }
+  }
 }

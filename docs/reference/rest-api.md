@@ -68,7 +68,7 @@ Paths below are relative to `/api/v1`.
 | `/ingredients` | Find, create, update, archive, alias, merge, review, and split ingredients; set an ingredient's USDA food |
 | `/ingredients/{id}/measures`, `/units/convert` | Manage the weight of one unit of an ingredient, and convert amounts |
 | `/pantry` | Read stock, set amounts, record changes, and check availability |
-| `/recipes` | Manage recipes and step ingredient links, scale servings, read nutrition, check rules, and set status |
+| `/recipes` | Manage recipes and step ingredient links, import a recipe from a link, scale servings, read nutrition, check rules, and set status |
 | `/nutrition` | Search the bundled USDA foods |
 | `/rules` | Manage dietary rules and check ingredient lists |
 | `/plans` | Manage week plans, meal slots, dishes, swaps, cooks, and prep tasks |
@@ -261,6 +261,47 @@ Recipe read returns the links on each step as `links[]`, with `ingredientName`,
 `qty`, `unit`, `prepNote`, and `position`. The recipe also returns
 `cookEventCount`; `DELETE /recipes/{idOrSlug}` conflicts when it is greater than
 zero.
+
+### Recipe import from a link
+
+`POST /recipes/import` with `{"url": "https://…"}` reads a recipe from a web page
+and returns a draft. It saves nothing and creates no ingredient. To keep the
+draft, send it to `POST /recipes`.
+
+The page must have schema.org `Recipe` data (JSON-LD). Only `http` and `https`
+links are accepted. The server opens the page for you, so it refuses private,
+loopback, and link-local addresses. It follows up to 5 redirects, waits up to 10
+seconds, reads up to 5 MB, and accepts `text/html` and `application/xhtml+xml`.
+
+The response has two fields:
+
+- `draft` has the recipe fields (`title`, `description`, `sourceUrl`,
+  `sourceName`, `author`, `imageUrl`, `servings`, `yieldText`, `prepMinutes`,
+  `cookMinutes`, `totalMinutes`, `cuisine`, `mealTypes`, `tags`, `equipment`,
+  `nutrition`), `ingredients[]`, and `steps[]`. `imageUrl` is the link of the
+  source image; the server does not copy it.
+- `existing` lists the household recipes (`id`, `slug`, `title`) that have the
+  same `sourceUrl`. The draft is returned anyway.
+
+Each ingredient line has `originalText`, `name`, `qty`, `qtyMax`, `unit`,
+`prepNote`, `optional`, `scalingExempt`, and `match`. `match` is
+`{id, name}` for the household ingredient that fits the parsed name (name, alias,
+singular or plural, then shorter endings of the name), or `null`. For a `null`
+`match`, find or create an ingredient before you save the recipe.
+
+Each step has `text`, `groupLabel` (the section name on the page), `imageUrl`,
+and `links[]`. A link is `{ingredientIndex}`: the step is the first step whose text
+names that ingredient line, and it uses the whole line. Each line is linked to one
+step at most. Ingredient groups are not read.
+
+| Status | `error.details.reason` | Meaning |
+| --- | --- | --- |
+| `400` | — | The link is not an `http` or `https` link. |
+| `422` | `no_recipe` | The page has no schema.org `Recipe` data that the server can read. |
+| `422` | `not_html` | The link does not point to a web page. |
+| `422` | `fetch_failed` | Network error, time out, or a status that is not 2xx. `details.status` has the status when known. |
+| `422` | `too_large` | The page is larger than 5 MB. |
+| `422` | `blocked_address` | The link points to a private or local address. |
 
 ### Recipe nutrition
 

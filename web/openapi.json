@@ -4309,6 +4309,317 @@
           "ingredientIndex"
         ]
       },
+      "RecipeImport": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/RecipeImportDraft"
+          },
+          "existing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeImportExisting"
+            },
+            "description": "Household recipes that have the same source link."
+          }
+        },
+        "required": [
+          "draft",
+          "existing"
+        ]
+      },
+      "RecipeImportDraft": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "type": "string",
+            "description": "Canonical link from the page when it is on the same site, else the link that was opened."
+          },
+          "sourceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Publisher name, else the site name without www."
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absolute URL of the source image. The image is not copied."
+          },
+          "servings": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "First number of the yield. Null when the page has none."
+          },
+          "yieldText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Yield text that is not only a number, e.g. \"1 loaf\"."
+          },
+          "prepMinutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cookMinutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalMinutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cuisine": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mealTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealType"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Lowercase, without duplicates, at most 15."
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nutrition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NutritionInfo"
+              },
+              {
+                "description": "Per-serving values that the page gives."
+              }
+            ]
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeImportIngredient"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecipeImportStep"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "sourceUrl",
+          "sourceName",
+          "author",
+          "imageUrl",
+          "servings",
+          "yieldText",
+          "prepMinutes",
+          "cookMinutes",
+          "totalMinutes",
+          "cuisine",
+          "mealTypes",
+          "tags",
+          "equipment",
+          "nutrition",
+          "ingredients",
+          "steps"
+        ]
+      },
+      "RecipeImportIngredient": {
+        "type": "object",
+        "properties": {
+          "originalText": {
+            "type": "string",
+            "description": "The ingredient line as written, with white space cleaned."
+          },
+          "name": {
+            "type": "string",
+            "description": "Ingredient name parsed from the line, e.g. \"yellow onion\"."
+          },
+          "qty": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Quantity. Null when the line has none (to taste)."
+          },
+          "qtyMax": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Upper bound of a range (\"1-2 heads\" => qty 1, qtyMax 2)."
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Canonical unit when known, else the unit word as written, else null."
+          },
+          "prepNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Preparation and other notes, e.g. \"diced\" or \"14 oz, drained\"."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "The line says the ingredient is optional."
+          },
+          "scalingExempt": {
+            "type": "boolean",
+            "description": "The line has no quantity and says \"to taste\", \"for serving\" or \"as needed\"."
+          },
+          "match": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "Existing household ingredient that matches the name (name, alias, singular or plural, then shorter endings of the name). Null when none matches. Nothing is created."
+          }
+        },
+        "required": [
+          "originalText",
+          "name",
+          "qty",
+          "qtyMax",
+          "unit",
+          "prepNote",
+          "optional",
+          "scalingExempt",
+          "match"
+        ]
+      },
+      "RecipeImportStep": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "groupLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the section of the source page, if any."
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ingredientIndex": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "ingredientIndex"
+              ]
+            },
+            "description": "Ingredient lines that the step text names. `ingredientIndex` is the position in `ingredients`. Each link uses the whole line."
+          }
+        },
+        "required": [
+          "text",
+          "groupLabel",
+          "imageUrl",
+          "links"
+        ]
+      },
+      "RecipeImportExisting": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title"
+        ]
+      },
+      "ImportRecipeInput": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Link to a recipe web page. Only http and https links are accepted."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
       "UpdateRecipeInput": {
         "type": "object",
         "properties": {
@@ -21082,6 +21393,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecipeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/import": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Import a recipe from a link",
+        "description": "Opens a recipe web page and returns a DRAFT. Nothing is saved: send the draft to `POST /recipes` to keep it. The page must have schema.org/Recipe data (JSON-LD). Each ingredient line is parsed into `qty`, `qtyMax`, `unit`, `name`, `prepNote`, `optional` and `scalingExempt`. `match` names the household ingredient that fits, or is null. Nothing creates an ingredient: for a null `match`, find or create one, then send its id in the saved recipe. `steps[].links` lists the ingredient lines that each step names. `existing` lists household recipes that have the same source link; the draft is returned anyway. Errors: 400 for a link that is not http or https. 422 when the page cannot be used; `error.details.reason` is `no_recipe` (no readable recipe data), `not_html` (not a web page), `fetch_failed` (network error, time out after 10 seconds, or a status that is not 2xx; `details.status` when known), `too_large` (more than 5 MB) or `blocked_address` (the link points to a private or local address).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRecipeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recipe draft and household recipes with the same source link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeImport"
                 }
               }
             }

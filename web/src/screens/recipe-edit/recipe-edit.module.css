@@ -291,3 +291,29 @@
 .unitField:has([role="group"]) {
   grid-column: 1 / -1;
 }
+
+.banner {
+  background: var(--card) var(--grain);
+  border-radius: 20px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+  font-weight: var(--fw-bold);
+}
+
+.source {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+
+.sourceHint {
+  font-weight: var(--fw-bold);
+}
+
+.preview {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 16px;
+}

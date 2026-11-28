@@ -9,166 +9,24 @@ import { UnitProblems } from "../ingredients/UnitProblems";
 import { unitProblems, type UnitProblem } from "../ingredients/units";
 import type { RecipeDetail } from "../recipe/lib";
 import { useRecipe } from "../recipe/queries";
-import { useCreateRecipe, useTagSuggestions, useUpdateRecipe, type RecipeSaveInput } from "./queries";
+import {
+  MEAL_TYPES,
+  aliasCandidates,
+  emptyLine,
+  emptyStep,
+  initialState,
+  move,
+  newKey,
+  num,
+  whole,
+  type DraftState,
+  type LineDraft,
+  type LinkDraft,
+  type StepDraft,
+} from "./editorState";
+import type { ImportDraft } from "./importDraft";
+import { saveAliases, useCreateRecipe, useTagSuggestions, useUpdateRecipe, type RecipeSaveInput } from "./queries";
 import styles from "./recipe-edit.module.css";
-
-const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack", "dessert"] as const;
-type MealType = (typeof MEAL_TYPES)[number];
-
-interface LineDraft {
-  key: string;
-  /** The chosen ingredient; null until one is picked. */
-  ingredient: IngredientPick | null;
-  /** Stand-ins for the main ingredient ("Milk (or water)"). */
-  alternatives: IngredientPick[];
-  qty: string;
-  qtyMax: string;
-  unit: string;
-  prepNote: string;
-  groupLabel: string;
-  optional: boolean;
-  scalingExempt: boolean;
-}
-
-interface LinkDraft {
-  key: string;
-  lineKey: string;
-  qty: string;
-}
-
-interface StepDraft {
-  key: string;
-  text: string;
-  durationMinutes: string;
-  groupLabel: string;
-  links: LinkDraft[];
-}
-
-let nextKey = 0;
-const newKey = () => `draft-${++nextKey}`;
-
-const text = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
-const num = (value: string): number | null => {
-  const trimmed = value.trim();
-  if (trimmed === "") return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-const whole = (value: string): number | null => {
-  const parsed = num(value);
-  return parsed === null ? null : Math.trunc(parsed);
-};
-
-function emptyLine(): LineDraft {
-  return {
-    key: newKey(),
-    ingredient: null,
-    alternatives: [],
-    qty: "",
-    qtyMax: "",
-    unit: "",
-    prepNote: "",
-    groupLabel: "",
-    optional: false,
-    scalingExempt: false,
-  };
-}
-
-function emptyStep(): StepDraft {
-  return { key: newKey(), text: "", durationMinutes: "", groupLabel: "", links: [] };
-}
-
-function move<T>(items: T[], from: number, to: number): T[] {
-  if (to < 0 || to >= items.length) return items;
-  const next = [...items];
-  const [item] = next.splice(from, 1);
-  if (item !== undefined) next.splice(to, 0, item);
-  return next;
-}
-
-interface DraftState {
-  title: string;
-  servings: string;
-  prepMinutes: string;
-  cookMinutes: string;
-  totalMinutes: string;
-  mealTypes: MealType[];
-  tags: string[];
-  equipment: string;
-  notes: string;
-  sourceName: string;
-  sourceUrl: string;
-  lines: LineDraft[];
-  steps: StepDraft[];
-}
-
-function initialState(recipe: RecipeDetail | undefined): DraftState {
-  if (recipe === undefined) {
-    return {
-      title: "",
-      servings: "2",
-      prepMinutes: "",
-      cookMinutes: "",
-      totalMinutes: "",
-      mealTypes: [],
-      tags: [],
-      equipment: "",
-      notes: "",
-      sourceName: "",
-      sourceUrl: "",
-      lines: [emptyLine()],
-      steps: [emptyStep()],
-    };
-  }
-
-  const lineKeyById = new Map<string, string>();
-  const lines = recipe.ingredients.map<LineDraft>((ri) => {
-    const key = newKey();
-    lineKeyById.set(ri.id, key);
-    return {
-      key,
-      ingredient: { id: ri.ingredient.id, name: ri.ingredient.name },
-      alternatives: ri.alternatives.map((alternative) => ({ id: alternative.ingredientId, name: alternative.name })),
-      qty: text(ri.qty),
-      qtyMax: text(ri.qtyMax),
-      unit: ri.unit ?? "",
-      prepNote: ri.prepNote ?? "",
-      groupLabel: ri.groupLabel ?? "",
-      optional: ri.optional,
-      scalingExempt: ri.scalingExempt,
-    };
-  });
-
-  return {
-    title: recipe.title,
-    servings: text(recipe.servings),
-    prepMinutes: text(recipe.prepMinutes),
-    cookMinutes: text(recipe.cookMinutes),
-    totalMinutes: text(recipe.totalMinutes),
-    mealTypes: recipe.mealTypes.filter((m): m is MealType => (MEAL_TYPES as readonly string[]).includes(m)),
-    tags: [...recipe.tags],
-    equipment: recipe.equipment.join(", "),
-    notes: recipe.notes ?? "",
-    sourceName: recipe.sourceName ?? "",
-    sourceUrl: recipe.sourceUrl ?? "",
-    lines: lines.length > 0 ? lines : [emptyLine()],
-    steps:
-      recipe.steps.length > 0
-        ? recipe.steps.map((step) => ({
-            key: newKey(),
-            text: step.text,
-            durationMinutes: text(step.durationMinutes),
-            groupLabel: step.groupLabel ?? "",
-            links: step.links.flatMap<LinkDraft>((link) => {
-              const lineKey = lineKeyById.get(link.recipeIngredientId);
-              return lineKey === undefined
-                ? []
-                : [{ key: newKey(), lineKey, qty: text(link.qty) }];
-            }),
-          }))
-        : [emptyStep()],
-  };
-}
 
 function round(value: number): string {
   return String(Math.round(value * 100) / 100);
@@ -201,14 +59,18 @@ function reconciliationWarnings(lines: LineDraft[], steps: StepDraft[]): string[
   return warnings;
 }
 
+const blankToNull = (value: string): string | null => (value.trim() === "" ? null : value.trim());
+
 export interface RecipeEditorProps {
   /** Slug to edit; omit to create. */
   slug?: string;
+  /** A draft from "Import from link"; used only when creating. */
+  importDraft?: ImportDraft;
 }
 
-export function RecipeEditorScreen({ slug }: RecipeEditorProps) {
+export function RecipeEditorScreen({ slug, importDraft }: RecipeEditorProps) {
   const recipe = useRecipe(slug);
-  if (slug === undefined) return <EditorForm />;
+  if (slug === undefined) return <EditorForm importDraft={importDraft} />;
   if (recipe.isPending) return <EditorSkeleton />;
   if (recipe.isError) return <ErrorState error={recipe.error} onRetry={() => void recipe.refetch()} />;
   return <EditorForm recipe={recipe.data} />;
@@ -224,14 +86,14 @@ function EditorSkeleton() {
   );
 }
 
-function EditorForm({ recipe }: { recipe?: RecipeDetail }) {
+function EditorForm({ recipe, importDraft }: { recipe?: RecipeDetail; importDraft?: ImportDraft }) {
   const navigate = useNavigate();
   const create = useCreateRecipe();
   const update = useUpdateRecipe(recipe?.slug ?? "");
   const save = recipe === undefined ? create : update;
   const tagSuggestions = useTagSuggestions();
 
-  const [draft, setDraft] = useState<DraftState>(() => initialState(recipe));
+  const [draft, setDraft] = useState<DraftState>(() => initialState(recipe, importDraft));
   const [tagText, setTagText] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   /** Units the server rejected on the last save, with the ways to fix them. */
@@ -252,7 +114,10 @@ function EditorForm({ recipe }: { recipe?: RecipeDetail }) {
     }));
 
   const warnings = useMemo(() => reconciliationWarnings(draft.lines, draft.steps), [draft.lines, draft.steps]);
-  const lineName = (key: string) => draft.lines.find((line) => line.key === key)?.ingredient?.name ?? "";
+  const lineName = (key: string) => {
+    const line = draft.lines.find((item) => item.key === key);
+    return line?.ingredient?.name ?? line?.imported?.parsedName ?? "";
+  };
 
   function addTag() {
     const value = tagText.trim();
@@ -299,6 +164,12 @@ function EditorForm({ recipe }: { recipe?: RecipeDetail }) {
     }
 
     const input: RecipeSaveInput = {
+      description: blankToNull(draft.description),
+      imageUrl: blankToNull(draft.imageUrl),
+      author: blankToNull(draft.author),
+      cuisine: blankToNull(draft.cuisine),
+      yieldText: blankToNull(draft.yieldText),
+      ...(recipe === undefined && draft.nutrition !== null ? { nutrition: draft.nutrition } : {}),
       title: draft.title.trim(),
       ...(servings === null ? {} : { servings }),
       prepMinutes: whole(draft.prepMinutes),
@@ -341,10 +212,12 @@ function EditorForm({ recipe }: { recipe?: RecipeDetail }) {
 
     setFormError(null);
     setUnitIssues([]);
+    const aliases = recipe === undefined ? aliasCandidates(draft.lines) : [];
     save.mutate(input, {
       onSuccess: (saved) => {
         toast.show({ message: recipe === undefined ? "Recipe created" : "Recipe saved" });
         void navigate({ to: "/recipes/$slug", params: { slug: saved.slug }, replace: recipe !== undefined });
+        if (aliases.length > 0) void saveAliases(aliases);
       },
       onError: (error) => {
         const issues = unitProblems(error);
@@ -360,6 +233,12 @@ function EditorForm({ recipe }: { recipe?: RecipeDetail }) {
         title={recipe === undefined ? "New recipe" : "Edit recipe"}
         sub={recipe === undefined ? "Add a recipe to the box." : recipe.title}
       />
+
+      {draft.importedFrom !== null && (
+        <p className={styles.banner} role="status">
+          Imported from {draft.importedFrom}. Check each ingredient, then save.
+        </p>
+      )}
 
       <section className={styles.card}>
         <h2 className={styles.heading}>Basics</h2>
@@ -433,6 +312,50 @@ function EditorForm({ recipe }: { recipe?: RecipeDetail }) {
             ))}
           </div>
         </fieldset>
+      </section>
+
+      <section className={styles.card}>
+        <h2 className={styles.heading}>About the recipe</h2>
+        <label className={styles.field}>
+          <span className={styles.label}>Description</span>
+          <textarea
+            className={styles.textarea}
+            rows={3}
+            value={draft.description}
+            onChange={(e) => patch({ description: e.target.value })}
+          />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.label}>Image URL</span>
+          <input
+            className={styles.input}
+            type="url"
+            value={draft.imageUrl}
+            onChange={(e) => patch({ imageUrl: e.target.value })}
+          />
+        </label>
+        {draft.imageUrl.trim() !== "" && (
+          <img className={styles.preview} src={draft.imageUrl.trim()} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        )}
+        <div className={styles.pair}>
+          <label className={styles.field}>
+            <span className={styles.label}>Author</span>
+            <input className={styles.input} value={draft.author} onChange={(e) => patch({ author: e.target.value })} />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Cuisine</span>
+            <input className={styles.input} value={draft.cuisine} onChange={(e) => patch({ cuisine: e.target.value })} />
+          </label>
+        </div>
+        <label className={styles.field}>
+          <span className={styles.label}>Yield</span>
+          <input
+            className={styles.input}
+            value={draft.yieldText}
+            placeholder="For example, 1 loaf"
+            onChange={(e) => patch({ yieldText: e.target.value })}
+          />
+        </label>
       </section>
 
       <section className={styles.card}>
@@ -546,8 +469,17 @@ function EditorForm({ recipe }: { recipe?: RecipeDetail }) {
               <IngredientPicker
                 label="Ingredient"
                 value={line.ingredient}
+                initialQuery={line.imported?.parsedName}
                 onChange={(pick) => patchLine(line.key, { ingredient: pick })}
               />
+              {line.imported !== undefined && (
+                <p className={styles.source}>
+                  {line.ingredient === null && (
+                    <span className={styles.sourceHint}>Pick an ingredient for "{line.imported.parsedName}". </span>
+                  )}
+                  From the page: {line.imported.originalText}
+                </p>
+              )}
               {line.ingredient !== null && (
                 <div className={styles.alternatives}>
                   {line.alternatives.length > 0 && (
