@@ -89,6 +89,13 @@ export function decodeEntities(text: string): string {
 }
 
 /**
+ * Sentence end glued to the next sentence ("water.Reserve", "PEPPER.Preheat", "160°F.Transfer").
+ * Some recipe plugins drop the HTML between sentences when they write JSON-LD. Two word characters
+ * must come before the mark, so "U.S.A." and "10:30" stay as they are.
+ */
+const RUN_ON = /(?<=[\p{L}\p{N}°)"'’”]{2})([.!?:;])(?=\p{Lu})/gu;
+
+/**
  * Plain text of an HTML snippet: block tags become line breaks, other tags go, entities decode.
  * Lines are trimmed and empty lines dropped; `keepLines: false` joins them with a space.
  */
@@ -102,7 +109,7 @@ export function cleanText(raw: string, keepLines = false): string {
   const lines = noTags
     .replace(/[\u00a0\u2009\u202f]/g, " ")
     .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, " ").trim())
+    .map((line) => line.replace(/\s+/g, " ").replace(RUN_ON, "$1 ").trim())
     .filter((line) => line !== "");
   return lines.join(keepLines ? "\n" : " ");
 }

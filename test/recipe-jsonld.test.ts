@@ -303,6 +303,14 @@ describe("text helpers", () => {
     expect(cleanText("&unknown; &constructor;")).toBe("&unknown; &constructor;");
   });
 
+  it("puts a space between sentences that a site glued together", () => {
+    expect(cleanText("Cook the pasta:Cook the PENNE in water.Reserve ½ cup, drain.")).toBe(
+      "Cook the pasta: Cook the PENNE in water. Reserve ½ cup, drain.",
+    );
+    expect(cleanText("Season with PEPPER.Preheat to 160°F.Transfer it.")).toBe("Season with PEPPER. Preheat to 160°F. Transfer it.");
+    expect(cleanText("Bake at 10:30 in the U.S.A. Visit https://a.com/X")).toBe("Bake at 10:30 in the U.S.A. Visit https://a.com/X");
+  });
+
   it("cleans title, description and ingredient lines", () => {
     const recipe = recipeOf({
       name: "  Mom&#39;s <em>Best</em> Soup ",

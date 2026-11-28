@@ -6,8 +6,10 @@
  */
 import dns from "node:dns";
 import http from "node:http";
+import http2 from "node:http2";
 import https from "node:https";
 import net from "node:net";
+import tls from "node:tls";
 import { pipeline, type Readable, type Transform } from "node:stream";
 import zlib from "node:zlib";
 import { AppError } from "./errors.js";
@@ -219,28 +221,44 @@ const DECODERS: Record<string, () => Transform> = {
   br: () => zlib.createBrotliDecompress(),
 };
 
-/** The default transport: node http/https with the guarded lookup. */
-export const nodeTransport: Transport = (url, headers, signal) =>
+/** Wraps a response body: decompresses it, and silences the late errors of an aborted stream. */
+function decodedBody(stream: Readable, contentEncoding: unknown): Readable {
+  const encoding = String(contentEncoding ?? "").trim().toLowerCase();
+  const makeDecoder = Object.hasOwn(DECODERS, encoding) ? DECODERS[encoding] : undefined;
+  const body: Readable = makeDecoder ? pipeline(stream, makeDecoder(), () => undefined) : stream;
+  // An aborted stream raises late errors; the reader already handles the first one.
+  body.on("error", () => undefined);
+  return body;
+}
+
+/** Plain http: one HTTP/1.1 request with the guarded lookup. */
+function http1Request(
+  url: URL,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+  socket?: tls.TLSSocket,
+): Promise<TransportResponse> {
   // The compiler target has no Promise.withResolvers, so the executor form stays.
-  new Promise<TransportResponse>((resolve, reject) => {
+  return new Promise<TransportResponse>((resolve, reject) => {
     const client = url.protocol === "https:" ? https : http;
     const request = client.request(
       url,
-      { method: "GET", headers, lookup: guardedLookup, agent: false, signal },
+      {
+        method: "GET",
+        headers,
+        agent: false,
+        signal,
+        ...(socket ? { createConnection: () => socket } : { lookup: guardedLookup }),
+      },
       (response) => {
-        const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
-        const makeDecoder = Object.hasOwn(DECODERS, encoding) ? DECODERS[encoding] : undefined;
-        const decoder = makeDecoder ? pipeline(response, makeDecoder(), () => undefined) : null;
-        const stream: Readable = decoder ?? response;
-        // An aborted stream raises late errors; the reader already handles the first one.
-        stream.on("error", () => undefined);
+        const body = decodedBody(response, response.headers["content-encoding"]);
         resolve({
           status: response.statusCode ?? 0,
           headers: response.headers,
-          body: stream,
+          body,
           close: () => {
             response.destroy();
-            stream.destroy();
+            body.destroy();
           },
         });
       },
@@ -248,6 +266,74 @@ export const nodeTransport: Transport = (url, headers, signal) =>
     request.on("error", reject);
     request.end();
   });
+}
+
+/** One HTTP/2 request on a TLS socket that already agreed on `h2`. */
+function http2Request(
+  url: URL,
+  headers: Record<string, string>,
+  signal: AbortSignal,
+  socket: tls.TLSSocket,
+): Promise<TransportResponse> {
+  return new Promise<TransportResponse>((resolve, reject) => {
+    const session = http2.connect(url.origin, { createConnection: () => socket });
+    const closeSession = () => {
+      if (!session.destroyed) session.destroy();
+    };
+    session.on("error", reject);
+    signal.addEventListener("abort", closeSession, { once: true });
+    const stream = session.request({ ":method": "GET", ":path": `${url.pathname}${url.search}`, ...headers });
+    stream.on("error", reject);
+    stream.on("close", closeSession);
+    stream.on("response", (responseHeaders) => {
+      const body = decodedBody(stream, responseHeaders["content-encoding"]);
+      resolve({
+        status: Number(responseHeaders[":status"] ?? 0),
+        headers: responseHeaders,
+        body,
+        close: () => {
+          stream.destroy();
+          body.destroy();
+          closeSession();
+        },
+      });
+    });
+    stream.end();
+  });
+}
+
+/** A TLS socket to the URL's host through the guarded lookup, offering HTTP/2 and HTTP/1.1. */
+function tlsConnect(url: URL, signal: AbortSignal): Promise<tls.TLSSocket> {
+  return new Promise<tls.TLSSocket>((resolve, reject) => {
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    const socket = tls.connect({
+      host,
+      port: Number(url.port || 443),
+      ...(net.isIP(host) === 0 ? { servername: host } : {}),
+      ALPNProtocols: ["h2", "http/1.1"],
+      lookup: guardedLookup,
+    });
+    const abort = () => socket.destroy(new Error("aborted"));
+    signal.addEventListener("abort", abort, { once: true });
+    socket.once("secureConnect", () => {
+      signal.removeEventListener("abort", abort);
+      resolve(socket);
+    });
+    socket.once("error", reject);
+  });
+}
+
+/**
+ * The default transport: HTTP/2 when the site offers it, else HTTP/1.1. Some bot filters refuse
+ * Node's HTTP/1.1 client but accept its HTTP/2 client, so https offers both and lets the site pick.
+ */
+export const nodeTransport: Transport = async (url, headers, signal) => {
+  if (url.protocol !== "https:") return http1Request(url, headers, signal);
+  const socket = await tlsConnect(url, signal);
+  return socket.alpnProtocol === "h2"
+    ? http2Request(url, headers, signal, socket)
+    : http1Request(url, headers, signal, socket);
+};
 
 // ---------------------------------------------------------------------------
 // Fetch

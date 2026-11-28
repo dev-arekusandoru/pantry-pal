@@ -1,0 +1,93 @@
+.cooking {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 8px 0 4px;
+}
+
+.scene {
+  position: relative;
+  width: 140px;
+  height: 130px;
+}
+
+.pot {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  z-index: 1;
+}
+
+.drop {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  opacity: 0;
+}
+
+.steam {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  width: 10px;
+  height: 22px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  opacity: 0;
+}
+
+.line {
+  min-height: 1.5em;
+  color: var(--muted);
+  font-family: var(--font-note);
+  font-weight: var(--fw-bold);
+  text-align: center;
+}
+
+/* Without motion: the pot and the first ingredient stay still, and only the text changes. */
+@media (prefers-reduced-motion: reduce) {
+  .drop:first-child {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pot {
+    animation: bob 0.9s ease-in-out infinite;
+  }
+
+  /* Five ingredients, 3s per loop: one drops every 0.6s. */
+  .drop {
+    animation: drop 3s ease-in infinite;
+  }
+  .drop:nth-child(2) { animation-delay: 0.6s; }
+  .drop:nth-child(3) { animation-delay: 1.2s; }
+  .drop:nth-child(4) { animation-delay: 1.8s; }
+  .drop:nth-child(5) { animation-delay: 2.4s; }
+
+  .steam {
+    animation: steam 1.8s ease-out infinite;
+  }
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-2px) rotate(-3deg); }
+  75% { transform: translateY(-2px) rotate(3deg); }
+}
+
+@keyframes drop {
+  0% { opacity: 0; transform: translate(-26px, -8px) rotate(-30deg) scale(0.9); }
+  8% { opacity: 1; }
+  18% { opacity: 1; transform: translate(0, 64px) rotate(20deg) scale(0.8); }
+  22%, 100% { opacity: 0; transform: translate(0, 74px) rotate(20deg) scale(0.6); }
+}
+
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(0) scaleY(0.6); }
+  30% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-26px) scaleY(1.2); }
+}

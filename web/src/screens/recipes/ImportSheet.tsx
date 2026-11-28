@@ -4,6 +4,7 @@ import { errorMessage } from "@/api";
 import { Button, Sheet } from "@/ui";
 import type { ImportState, RecipeImport } from "../recipe-edit/importDraft";
 import { useImportRecipe } from "../recipe-edit/queries";
+import { ImportCooking } from "./ImportCooking";
 import styles from "./RecipesScreen.module.css";
 
 export interface ImportSheetProps {
@@ -50,9 +51,11 @@ export function ImportSheet({ open, onClose }: ImportSheetProps) {
         duplicate === null ? (
           <>
             <Button onClick={close}>Cancel</Button>
-            <Button variant="primary" loading={importRecipe.isPending} onClick={() => submit()}>
-              Import
-            </Button>
+            {!importRecipe.isPending && (
+              <Button variant="primary" onClick={() => submit()}>
+                Import
+              </Button>
+            )}
           </>
         ) : (
           <>
@@ -64,7 +67,9 @@ export function ImportSheet({ open, onClose }: ImportSheetProps) {
         )
       }
     >
-      {duplicate === null ? (
+      {importRecipe.isPending ? (
+        <ImportCooking />
+      ) : duplicate === null ? (
         <form className={styles.importForm} onSubmit={submit} noValidate>
           <label className={styles.importField}>
             <span className={styles.importLabel}>Recipe link</span>

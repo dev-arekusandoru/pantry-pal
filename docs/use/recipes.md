@@ -35,7 +35,8 @@ You can copy a recipe from a web page. The page must have recipe data in
 schema.org format. Most recipe sites do.
 
 1. On the Recipes tab, tap **Import from link**.
-2. Paste the link in **Recipe link**, then tap **Import**.
+2. Paste the link in **Recipe link**, then tap **Import**. A cooking animation
+   shows while the app reads the page. This can take a few seconds.
 3. The recipe editor opens with the recipe filled in. A message at the top says
    **Imported from** and the name of the site.
 4. Check each ingredient line. Each line shows the text from the page. A line the
