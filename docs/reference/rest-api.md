@@ -266,22 +266,29 @@ zero.
 
 `POST /recipes/import` with `{"url": "https://…"}` reads a recipe from a web page
 and returns a draft. It saves nothing and creates no ingredient. To keep the
-draft, send it to `POST /recipes`.
+draft, send it to `POST /recipes`. There is no MCP tool for this endpoint.
 
 The page must have schema.org `Recipe` data (JSON-LD). Only `http` and `https`
-links are accepted. The server opens the page for you, so it refuses private,
-loopback, and link-local addresses. It follows up to 5 redirects, waits up to 10
-seconds, reads up to 5 MB, and accepts `text/html` and `application/xhtml+xml`.
+links are accepted. The server opens the page. It refuses private, loopback, and
+link-local addresses, also on each redirect, so it cannot import from a site on
+your local network. It follows up to 5 redirects, waits up to 10 seconds, reads up
+to 5 MB, and accepts `text/html` and `application/xhtml+xml`. A page can have at
+most 200 ingredient lines and 100 steps. One household can run 3 imports at the
+same time.
 
 The response has two fields:
 
 - `draft` has the recipe fields (`title`, `description`, `sourceUrl`,
   `sourceName`, `author`, `imageUrl`, `servings`, `yieldText`, `prepMinutes`,
   `cookMinutes`, `totalMinutes`, `cuisine`, `mealTypes`, `tags`, `equipment`,
-  `nutrition`), `ingredients[]`, and `steps[]`. `imageUrl` is the link of the
-  source image; the server does not copy it.
+  `nutrition`), `ingredients[]`, and `steps[]`. `sourceUrl` is the canonical link
+  of the page when it is on the same site as the link that you sent; otherwise it
+  is the final link after redirects. `imageUrl` is the link of the source image;
+  the server does not copy it.
 - `existing` lists the household recipes (`id`, `slug`, `title`) that have the
-  same `sourceUrl`. The draft is returned anyway.
+  same source link. The comparison ignores the fragment, `utm_*` parameters, and a
+  trailing slash. It checks the link that you sent, the final link, and
+  `sourceUrl`. The draft is returned anyway.
 
 Each ingredient line has `originalText`, `name`, `qty`, `qtyMax`, `unit`,
 `prepNote`, `optional`, `scalingExempt`, and `match`. `match` is
@@ -296,12 +303,13 @@ step at most. Ingredient groups are not read.
 
 | Status | `error.details.reason` | Meaning |
 | --- | --- | --- |
-| `400` | — | The link is not an `http` or `https` link. |
+| `400` | — | The link is empty, longer than 2048 characters, has a user name or password, or is not an `http` or `https` link. |
 | `422` | `no_recipe` | The page has no schema.org `Recipe` data that the server can read. |
 | `422` | `not_html` | The link does not point to a web page. |
-| `422` | `fetch_failed` | Network error, time out, or a status that is not 2xx. `details.status` has the status when known. |
-| `422` | `too_large` | The page is larger than 5 MB. |
+| `422` | `fetch_failed` | A network error, a timeout, or a status that is not 2xx. `details.status` has the status when known. |
+| `422` | `too_large` | The page is larger than 5 MB, or has more than 200 ingredient lines or 100 steps. |
 | `422` | `blocked_address` | The link points to a private or local address. |
+| `503` | — | The household already runs 3 imports. Try again when one ends. |
 
 ### Recipe nutrition
 

@@ -25,7 +25,7 @@ import {
   type StepDraft,
 } from "./editorState";
 import type { ImportDraft } from "./importDraft";
-import { saveAliases, useCreateRecipe, useTagSuggestions, useUpdateRecipe, type RecipeSaveInput } from "./queries";
+import { useCreateRecipe, useSaveAliases, useTagSuggestions, useUpdateRecipe, type RecipeSaveInput } from "./queries";
 import styles from "./recipe-edit.module.css";
 
 function round(value: number): string {
@@ -89,6 +89,7 @@ function EditorSkeleton() {
 function EditorForm({ recipe, importDraft }: { recipe?: RecipeDetail; importDraft?: ImportDraft }) {
   const navigate = useNavigate();
   const create = useCreateRecipe();
+  const saveAliases = useSaveAliases();
   const update = useUpdateRecipe(recipe?.slug ?? "");
   const save = recipe === undefined ? create : update;
   const tagSuggestions = useTagSuggestions();
@@ -142,8 +143,10 @@ function EditorForm({ recipe, importDraft }: { recipe?: RecipeDetail; importDraf
       setFormError("Add a title.");
       return;
     }
+    // An imported line counts even when nothing matched it: the user must pick an ingredient or remove it.
     const touched = (line: LineDraft) =>
       line.ingredient !== null ||
+      line.imported !== undefined ||
       [line.qty, line.qtyMax, line.unit, line.prepNote, line.groupLabel].some((value) => value.trim() !== "");
     const unpicked = draft.lines.findIndex((line) => line.ingredient === null && touched(line));
     if (unpicked !== -1) {
@@ -216,7 +219,12 @@ function EditorForm({ recipe, importDraft }: { recipe?: RecipeDetail; importDraf
     save.mutate(input, {
       onSuccess: (saved) => {
         toast.show({ message: recipe === undefined ? "Recipe created" : "Recipe saved" });
-        void navigate({ to: "/recipes/$slug", params: { slug: saved.slug }, replace: recipe !== undefined });
+        // An import draft stays in history state of /recipes/new: replace it, so Back cannot save a copy.
+        void navigate({
+          to: "/recipes/$slug",
+          params: { slug: saved.slug },
+          replace: recipe !== undefined || importDraft !== undefined,
+        });
         if (aliases.length > 0) void saveAliases(aliases);
       },
       onError: (error) => {

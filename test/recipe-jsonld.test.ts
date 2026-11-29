@@ -331,3 +331,27 @@ describe("text helpers", () => {
     expect(firstNumber("none")).toBeNull();
   });
 });
+
+describe("hostile pages", () => {
+  it("finds a block, then stops at unclosed script tags, in one pass", () => {
+    const started = performance.now();
+    const blocks = jsonLdBlocks(page(BASE) + "<script>".repeat(60_000));
+    expect(blocks).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("cleans a long run of unclosed tags without a slow scan", () => {
+    const started = performance.now();
+    const text = cleanText("<a".repeat(60_000) + " <li".repeat(60_000));
+    expect(text.length).toBeLessThanOrEqual(20_000);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("ignores values nested far deeper than any real page", () => {
+    const deep = "[".repeat(100_000) + '"1 cup flour"' + "]".repeat(100_000);
+    const html = page(`{"@type":"Recipe","name":"Soup","recipeInstructions":["Cook."],"recipeIngredient":${deep}}`);
+    const recipe = extractRecipe(html, PAGE_URL);
+    expect(recipe?.title).toBe("Soup");
+    expect(recipe?.ingredientLines).toEqual([]);
+  });
+});

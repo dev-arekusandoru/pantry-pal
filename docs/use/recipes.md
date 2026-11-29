@@ -56,8 +56,9 @@ uses part of it, add that link and split the amount in the editor.
 The import does not fill in ingredient groups, spice level, storage notes, or
 leftover days. Add them by hand if you want them.
 
-If the page has no recipe data, or the app cannot open it, the sheet shows an
-error. Add the recipe by hand, or try another link.
+If the page has no recipe data, has too many ingredients or steps, or the app
+cannot open it, the sheet shows an error. Add the recipe by hand, or try another
+link.
 
 If you already have a recipe from the same link, the sheet shows **You already
 have this recipe** with a link to each one. Tap **Import anyway** to continue.
@@ -67,7 +68,8 @@ app saves the page name as an [alias](ingredients.md#the-ingredient-page) of tha
 save the recipe. The next import matches it at once.
 
 Scripts can use `POST /api/v1/recipes/import`. It returns a draft and saves
-nothing. See the [REST API](../reference/rest-api.md).
+nothing. There is no MCP tool for import. See the
+[REST API](../reference/rest-api.md#recipe-import-from-a-link).
 
 ## Read a recipe
 

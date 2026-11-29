@@ -91,7 +91,7 @@ const importRecipeRoute = createRoute({
   summary: "Import a recipe from a link",
   description:
     "Opens a recipe web page and returns a DRAFT. Nothing is saved: send the draft to `POST /recipes` to keep it. The page must have schema.org/Recipe data (JSON-LD). Each ingredient line is parsed into `qty`, `qtyMax`, `unit`, `name`, `prepNote`, `optional` and `scalingExempt`. `match` names the household ingredient that fits, or is null. Nothing creates an ingredient: for a null `match`, find or create one, then send its id in the saved recipe. `steps[].links` lists the ingredient lines that each step names. `existing` lists household recipes that have the same source link; the draft is returned anyway. " +
-    "Errors: 400 for a link that is not http or https. 422 when the page cannot be used; `error.details.reason` is `no_recipe` (no readable recipe data), `not_html` (not a web page), `fetch_failed` (network error, time out after 10 seconds, or a status that is not 2xx; `details.status` when known), `too_large` (more than 5 MB) or `blocked_address` (the link points to a private or local address).",
+    "Errors: 400 for a link that is empty, too long, has a user name or password, or is not http or https. 422 when the page cannot be used; `error.details.reason` is `no_recipe` (no readable recipe data), `not_html` (not a web page), `fetch_failed` (network error, time out after 10 seconds, or a status that is not 2xx; `details.status` when known), `too_large` (more than 5 MB, or more than 200 ingredient lines or 100 steps) or `blocked_address` (the link points to a private or local address). 503 when the household already runs 3 imports.",
   request: {
     body: { content: json(importRecipeInputSchema), required: true },
   },

@@ -140,13 +140,20 @@ function termPattern(term: string): RegExp {
 
 const MIN_TERM_LENGTH = 3;
 
-/** Position in `terms` of every ingredient line that the text names. */
-export function findStepLinks(text: string, terms: string[][]): number[] {
+function linksIn(text: string, patterns: RegExp[][]): number[] {
   const linked: number[] = [];
-  terms.forEach((lineTerms, index) => {
-    if (lineTerms.some((term) => termPattern(term).test(text))) linked.push(index);
+  patterns.forEach((linePatterns, index) => {
+    if (linePatterns.some((pattern) => pattern.test(text))) linked.push(index);
   });
   return linked;
+}
+
+/** Position in `terms` of every ingredient line that the text names. */
+export function findStepLinks(text: string, terms: string[][]): number[] {
+  return linksIn(
+    text,
+    terms.map((lineTerms) => lineTerms.map(termPattern)),
+  );
 }
 
 function linkTerms(ingredient: ImportedIngredient, aliases: Map<string, string[]>): string[] {
@@ -190,12 +197,11 @@ export function findRecipesBySourceUrl(ctx: Ctx, urls: string[]): RecipeImportRe
 // Import
 // ---------------------------------------------------------------------------
 
-/**
- * Read a recipe from a link. Throws `AppError("validation")` for a bad link and
- * `AppError("unprocessable", …, { reason })` when the page cannot be used; `reason` is one of
- * `not_html`, `no_recipe`, `fetch_failed`, `too_large`, `blocked_address`.
- */
-export async function importRecipe(ctx: Ctx, rawUrl: string, deps: ImportDeps = {}): Promise<RecipeImportResult> {
+/** Most ingredient lines and steps that one page may have. A bigger page is not a recipe. */
+export const MAX_INGREDIENT_LINES = 200;
+export const MAX_STEPS = 100;
+
+async function readRecipe(ctx: Ctx, rawUrl: string, deps: ImportDeps): Promise<RecipeImportResult> {
   const requested = parseWebUrl(rawUrl);
   const open = deps.fetchPage ?? ((url: string) => fetchPage(url));
   const page = await open(requested.href);
@@ -208,6 +214,13 @@ export async function importRecipe(ctx: Ctx, rawUrl: string, deps: ImportDeps = 
       { reason: "no_recipe" },
     );
   }
+  if (extracted.ingredientLines.length > MAX_INGREDIENT_LINES || extracted.steps.length > MAX_STEPS) {
+    throw new AppError(
+      "unprocessable",
+      `This page has too many ingredients or steps. We read at most ${MAX_INGREDIENT_LINES} ingredients and ${MAX_STEPS} steps.`,
+      { reason: "too_large" },
+    );
+  }
 
   const ingredients: ImportedIngredient[] = extracted.ingredientLines
     .filter((line) => !isGroupHeading(line))
@@ -218,13 +231,13 @@ export async function importRecipe(ctx: Ctx, rawUrl: string, deps: ImportDeps = 
 
   const matchedIds = [...new Set(ingredients.flatMap((line) => (line.match ? [line.match.id] : [])))];
   const aliases = aliasesOf(ctx, matchedIds);
-  const terms = ingredients.map((line) => linkTerms(line, aliases));
+  const patterns = ingredients.map((line) => linkTerms(line, aliases).map(termPattern));
   // Link each line to the first step that names it only: a link means the whole line, so a
   // second whole-line link would double the amount. The user splits amounts in the editor.
   const linkedLines = new Set<number>();
   const steps: ImportedStep[] = extracted.steps.map((step) => ({
     ...step,
-    links: findStepLinks(step.text, terms)
+    links: linksIn(step.text, patterns)
       .filter((ingredientIndex) => !linkedLines.has(ingredientIndex) && linkedLines.add(ingredientIndex))
       .map((ingredientIndex) => ({ ingredientIndex })),
   }));
@@ -253,4 +266,30 @@ export async function importRecipe(ctx: Ctx, rawUrl: string, deps: ImportDeps = 
     steps,
   };
   return { draft, existing: findRecipesBySourceUrl(ctx, [requested.href, page.finalUrl, sourceUrl]) };
+}
+
+/** Imports one household may run at the same time. Each one opens a connection and reads a page. */
+export const MAX_IMPORTS_PER_HOUSEHOLD = 3;
+
+const importsRunning = new Map<string, number>();
+
+/**
+ * Read a recipe from a link. Throws `AppError("validation")` for a bad link,
+ * `AppError("unavailable")` when the household already runs too many imports, and
+ * `AppError("unprocessable", …, { reason })` when the page cannot be used; `reason` is one of
+ * `not_html`, `no_recipe`, `fetch_failed`, `too_large`, `blocked_address`.
+ */
+export async function importRecipe(ctx: Ctx, rawUrl: string, deps: ImportDeps = {}): Promise<RecipeImportResult> {
+  const running = importsRunning.get(ctx.householdId) ?? 0;
+  if (running >= MAX_IMPORTS_PER_HOUSEHOLD) {
+    throw new AppError("unavailable", "Too many imports are running. Wait for one to finish, then try again.");
+  }
+  importsRunning.set(ctx.householdId, running + 1);
+  try {
+    return await readRecipe(ctx, rawUrl, deps);
+  } finally {
+    const left = (importsRunning.get(ctx.householdId) ?? 1) - 1;
+    if (left > 0) importsRunning.set(ctx.householdId, left);
+    else importsRunning.delete(ctx.householdId);
+  }
 }

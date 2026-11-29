@@ -56,6 +56,9 @@ const CASES: Array<[string, Expected]> = [
   ],
   ["600g / 1.2lb chicken thighs (Note 1)", { name: "chicken thighs", qty: 600, unit: "g", prepNote: "1.2lb" }],
   ["2 tbsp olive oil plus extra for the dish", { name: "olive oil", qty: 2, unit: "tbsp", prepNote: "plus extra for the dish" }],
+  ["1,5 kg potatoes", { name: "potatoes", qty: 1.5, unit: "kg" }],
+  ["1,25 l milk", { name: "milk", qty: 1.25, unit: "l" }],
+  ["1,500 g flour", { name: "flour", qty: 1500, unit: "g" }],
 ];
 
 describe("parseIngredientLine", () => {

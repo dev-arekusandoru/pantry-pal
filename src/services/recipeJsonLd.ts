@@ -95,17 +95,21 @@ export function decodeEntities(text: string): string {
  */
 const RUN_ON = /(?<=[\p{L}\p{N}°)"'’”]{2})([.!?:;])(?=\p{Lu})/gu;
 
+/** Longest text `cleanText` reads. Longer input is cut, so a hostile page cannot make it slow. */
+const MAX_TEXT_CHARS = 20_000;
+
 /**
  * Plain text of an HTML snippet: block tags become line breaks, other tags go, entities decode.
  * Lines are trimmed and empty lines dropped; `keepLines: false` joins them with a space.
  */
 export function cleanText(raw: string, keepLines = false): string {
   const withBreaks = raw
+    .slice(0, MAX_TEXT_CHARS)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(?:p|div|li|ul|ol|h[1-6])\s*>/gi, "\n")
-    .replace(/<li\b[^>]*>/gi, "\n");
+    .replace(/<li\b[^>]{0,500}>/gi, "\n");
   const decoded = decodeEntities(withBreaks);
-  const noTags = decoded.replace(/<\/?[a-zA-Z][^>]*>/g, "");
+  const noTags = decoded.replace(/<\/?[a-zA-Z][^>]{0,500}>/g, "");
   const lines = noTags
     .replace(/[\u00a0\u2009\u202f]/g, " ")
     .split(/\r?\n/)
@@ -114,10 +118,11 @@ export function cleanText(raw: string, keepLines = false): string {
   return lines.join(keepLines ? "\n" : " ");
 }
 
-function textOf(value: unknown): string | null {
+function textOf(value: unknown, depth = 0): string | null {
+  if (depth > MAX_DEPTH) return null;
   if (typeof value === "string") return cleanText(value) || null;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  if (isRecord(value) && "@value" in value) return textOf(value["@value"]);
+  if (isRecord(value) && "@value" in value) return textOf(value["@value"], depth + 1);
   return null;
 }
 
@@ -223,9 +228,9 @@ function collect(node: unknown, found: Collected, depth: number): void {
   for (const value of Object.values(node)) collect(value, found, depth + 1);
 }
 
-function listOf(value: unknown): unknown[] {
-  if (value === undefined || value === null) return [];
-  return Array.isArray(value) ? value.flatMap((item) => listOf(item)) : [value];
+function listOf(value: unknown, depth = 0): unknown[] {
+  if (value === undefined || value === null || depth > MAX_DEPTH) return [];
+  return Array.isArray(value) ? value.flatMap((item) => listOf(item, depth + 1)) : [value];
 }
 
 // ---------------------------------------------------------------------------
@@ -444,12 +449,26 @@ function parseNutrient(text: string | null, target: "kcal" | "g" | "mg"): number
 // Entry point
 // ---------------------------------------------------------------------------
 
-/** Contents of every `<script type="application/ld+json">` block. */
+/**
+ * Contents of every `<script type="application/ld+json">` block. Scans with `indexOf`, so a page
+ * with many unclosed `<script` tags costs one pass, not one pass per tag.
+ */
 export function jsonLdBlocks(html: string): string[] {
   const blocks: string[] = [];
-  const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-  for (const match of html.matchAll(scripts)) {
-    if (/\btype\s*=\s*["']?\s*application\/ld\+json/i.test(match[1] ?? "")) blocks.push(match[2] ?? "");
+  const lower = html.toLowerCase();
+  let at = 0;
+  for (;;) {
+    const open = lower.indexOf("<script", at);
+    if (open === -1) break;
+    const tagEnd = lower.indexOf(">", open);
+    if (tagEnd === -1) break;
+    const close = lower.indexOf("</script", tagEnd + 1);
+    if (close === -1) break;
+    at = close + "</script".length;
+    // `<scripts>` or `<script-x>` is another tag.
+    if (/[\w-]/.test(lower.charAt(open + "<script".length))) continue;
+    const attributes = html.slice(open + "<script".length, tagEnd);
+    if (/\btype\s*=\s*["']?\s*application\/ld\+json/i.test(attributes)) blocks.push(html.slice(tagEnd + 1, close));
   }
   return blocks;
 }

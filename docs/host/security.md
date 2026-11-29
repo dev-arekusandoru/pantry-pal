@@ -90,6 +90,15 @@ Use HTTPS outside localhost. Preserve `Host` and `Authorization`; do not log
 authorization headers. Remove a proxy's HTTP Basic header before forwarding; the
 proxy can supply a bearer token instead.
 
+## Recipe import
+
+The recipe import makes the server open web pages that users type. The server
+makes these requests only for an import. It refuses private, loopback, and
+link-local addresses on every redirect. It follows 5 redirects at most, waits 10
+seconds, and reads 5 MB at most. Because of this, a user cannot import a recipe
+from a site on your local network. One household can run 3 imports at the same
+time. See the [REST API reference](../reference/rest-api.md#recipe-import-from-a-link).
+
 ## Stored data
 
 Restrict access to the database and backups. Rakumi does not encrypt them; use

@@ -84,18 +84,27 @@ export function useImportRecipe() {
   });
 }
 
-/** Saves the parsed name of an imported line as an alias. Best effort: every failure is ignored. */
-export async function saveAliases(candidates: Array<{ ingredientId: string; alias: string }>): Promise<void> {
-  for (const { ingredientId, alias } of candidates) {
-    try {
-      await unwrap(
-        client.POST("/ingredients/{id}/aliases", {
-          params: { path: { id: ingredientId } },
-          body: { alias },
-        }),
-      );
-    } catch {
-      // A duplicate (409) or any other error is not worth a message.
+/**
+ * Saves the parsed name of an imported line as an alias. Best effort: every failure is ignored.
+ * Ingredient queries refresh once, after the last alias.
+ */
+export function useSaveAliases() {
+  const queryClient = useQueryClient();
+  return async (candidates: Array<{ ingredientId: string; alias: string }>): Promise<void> => {
+    let saved = false;
+    for (const { ingredientId, alias } of candidates) {
+      try {
+        await unwrap(
+          client.POST("/ingredients/{id}/aliases", {
+            params: { path: { id: ingredientId } },
+            body: { alias },
+          }),
+        );
+        saved = true;
+      } catch {
+        // A duplicate (409) or any other error is not worth a message.
+      }
     }
-  }
+    if (saved) await queryClient.invalidateQueries({ queryKey: qk.ingredients });
+  };
 }

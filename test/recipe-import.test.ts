@@ -7,6 +7,9 @@ import {
   cleanSourceUrl,
   findStepLinks,
   importRecipe,
+  MAX_IMPORTS_PER_HOUSEHOLD,
+  MAX_INGREDIENT_LINES,
+  MAX_STEPS,
   matchIngredientName,
   normalizeSourceUrl,
 } from "../src/services/recipeImport.js";
@@ -307,5 +310,49 @@ describe("source links", () => {
     expect(normalizeSourceUrl("https://a.com/x")).toBe("https://a.com/x");
     expect(normalizeSourceUrl("https://a.com/")).toBe("https://a.com");
     expect(normalizeSourceUrl("https://a.com/x?id=1")).not.toBe(normalizeSourceUrl("https://a.com/x?id=2"));
+  });
+});
+
+describe("importRecipe: limits", () => {
+  it("refuses a page with too many ingredient lines or steps", async () => {
+    const { ctx } = makeTestCtx({ ingredients: INGREDIENTS });
+    const base = { "@type": "Recipe", name: "Big" };
+    const manyLines = {
+      ...base,
+      recipeIngredient: Array.from({ length: MAX_INGREDIENT_LINES + 1 }, (_, index) => `${index + 1} cup flour`),
+      recipeInstructions: ["Mix."],
+    };
+    const manySteps = {
+      ...base,
+      recipeIngredient: ["1 cup flour"],
+      recipeInstructions: Array.from({ length: MAX_STEPS + 1 }, (_, index) => `Step ${index + 1}.`),
+    };
+    for (const recipe of [manyLines, manySteps]) {
+      const error = await failure(importRecipe(ctx, URL_IN, { fetchPage: fetcher(html(recipe)) }));
+      expect(error.code).toBe("unprocessable");
+      expect(error.details).toEqual({ reason: "too_large" });
+    }
+  });
+
+  it("refuses an import over the household limit, then accepts one when a slot is free", async () => {
+    const { ctx } = makeTestCtx({ ingredients: INGREDIENTS });
+    let release: () => void = () => undefined;
+    // The project's TypeScript lib has no Promise.withResolvers.
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slow = (async (): Promise<FetchedPage> => {
+      await gate;
+      return { html: html(RECIPE), finalUrl: "https://www.example.com/recipes/chili/" };
+    }) as PageFetcher;
+    const running = Array.from({ length: MAX_IMPORTS_PER_HOUSEHOLD }, () => importRecipe(ctx, URL_IN, { fetchPage: slow }));
+
+    const error = await failure(importRecipe(ctx, URL_IN, { fetchPage: slow }));
+    expect(error.code).toBe("unavailable");
+
+    release();
+    await Promise.all(running);
+    const { draft } = await importRecipe(ctx, URL_IN, { fetchPage: fetcher(html(RECIPE)) });
+    expect(draft.title).toBe("Weeknight Chili");
   });
 });
