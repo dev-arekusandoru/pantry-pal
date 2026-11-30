@@ -72,6 +72,19 @@ const PUBLIC = [
   "2002:808:808::1",
 ];
 
+const BLOCKED_V6_RANGES = ["64:ff9b:1::1", "64:ff9b:1:2::3", "100::1", "100::ffff", "2001:1::1", "2001:1ff::1", "::ffff:0:10.0.0.1", "::ffff:0:127.0.0.1"];
+const PUBLIC_V6_RANGES = ["64:ff9b::808:808", "::ffff:0:8.8.8.8", "2001:200::1", "2001:4860:4860::8888"];
+
+describe("isBlockedAddress: IPv6 special ranges", () => {
+  it.each(BLOCKED_V6_RANGES)("blocks %s", (address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it.each(PUBLIC_V6_RANGES)("allows %s", (address) => {
+    expect(isBlockedAddress(address)).toBe(false);
+  });
+});
+
 describe("isBlockedAddress", () => {
   it.each(BLOCKED)("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);

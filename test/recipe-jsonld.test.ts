@@ -234,6 +234,18 @@ describe("extractRecipe: steps", () => {
     ]);
   });
 
+  it("keeps the text of a HowToStep that also lists sub-steps", () => {
+    const recipe = recipeOf({
+      recipeInstructions: [
+        { "@type": "HowToStep", name: "Make the dough", itemListElement: [{ "@type": "HowToDirection", text: "Mix." }] },
+      ],
+    });
+    expect(recipe?.steps.map((step) => [step.text, step.groupLabel])).toEqual([
+      ["Make the dough", null],
+      ["Mix.", null],
+    ]);
+  });
+
   it("turns list markup into steps and decodes entities", () => {
     const recipe = recipeOf({ recipeInstructions: "<ol><li>Mix flour &amp; water.</li><li>Bake at 200&deg;C.</li></ol>" });
     expect(recipe?.steps.map((step) => step.text)).toEqual(["Mix flour & water.", "Bake at 200°C."]);

@@ -117,7 +117,7 @@ const NO_QTY_PHRASE =
 const TRAILING_PHRASE = new RegExp(`\\s+(${NO_QTY_PHRASE.source})\\s*$`, "i");
 
 // "1,500" is a thousands group (three digits). "1,5" and "1,25" are a decimal comma.
-const NUMBER = `(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+,\\d{1,2}(?!\\d)|\\d+(?:\\.\\d+)?|\\.\\d+)`;
+const NUMBER = `(?:\\d+\\s+\\d+\\/[1-9]\\d*|\\d+\\/[1-9]\\d*|\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+,\\d{1,2}(?!\\d)|\\d+(?:\\.\\d+)?|\\.\\d+)`;
 const QTY_RE = new RegExp(`^(${NUMBER})(?:\\s*(?:-|–|—|to)\\s*(${NUMBER}))?(?![\\d/])`, "i");
 
 function toNumber(text: string): number {

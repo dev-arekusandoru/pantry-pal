@@ -121,4 +121,10 @@ describe("draftFromRouterState", () => {
     expect(draftFromRouterState(null)).toBeUndefined();
     expect(draftFromRouterState({ recipeImport: { title: 1 } })).toBeUndefined();
   });
+
+  it("rejects a draft whose steps or lines have the wrong shape", () => {
+    expect(draftFromRouterState({ recipeImport: { ...draft(), steps: [null] } })).toBeUndefined();
+    expect(draftFromRouterState({ recipeImport: { ...draft(), steps: [{ text: "Mix." }] } })).toBeUndefined();
+    expect(draftFromRouterState({ recipeImport: { ...draft(), ingredients: [{ qty: 1 }] } })).toBeUndefined();
+  });
 });

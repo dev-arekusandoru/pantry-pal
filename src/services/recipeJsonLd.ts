@@ -410,16 +410,16 @@ class Mapper {
       } else if (isRecord(node)) {
         const nested = node["itemListElement"];
         const types = typesOf(node).map((type) => type.toLowerCase());
-        if (types.includes("howtosection") || (nested !== undefined && !("text" in node))) {
+        // A HowToStep is never a section, even when it lists sub-steps: keep its own text too.
+        const isSection =
+          types.includes("howtosection") || (nested !== undefined && !("text" in node) && !types.includes("howtostep"));
+        if (isSection) {
           this.collectSteps(nested, textOf(node["name"]) ?? group, out, depth + 1);
           continue;
         }
         const text = textOf(node["text"]) ?? textOf(node["name"]) ?? textOf(node["description"]);
-        if (text !== null) {
-          out.push({ text, groupLabel: group, imageUrl: this.image(node["image"]) });
-        } else if (nested !== undefined) {
-          this.collectSteps(nested, group, out, depth + 1);
-        }
+        if (text !== null) out.push({ text, groupLabel: group, imageUrl: this.image(node["image"]) });
+        if (nested !== undefined) this.collectSteps(nested, group, out, depth + 1);
       }
     }
   }

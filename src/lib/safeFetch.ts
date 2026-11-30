@@ -156,14 +156,21 @@ function blockedV6(groups: number[]): boolean {
   if (firstFiveZero && (g[5] === 0 || g[5] === 0xffff)) {
     return g[5] === 0 && g[6] === 0 && g[7] <= 1 ? true : blockedV4(v4From(g[6], g[7]));
   }
-  // 64:ff9b::/96 NAT64 carries an IPv4 address.
-  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((group) => group === 0)) {
+  // 64:ff9b::/96 NAT64 carries an IPv4 address; 64:ff9b:1::/48 is local-use NAT64.
+  if (g[0] === 0x64 && g[1] === 0xff9b) {
+    if (g[2] === 1) return true;
+    return g.slice(2, 6).every((group) => group === 0) ? blockedV4(v4From(g[6], g[7])) : false;
+  }
+  // 100::/64 discard-only.
+  if (g[0] === 0x100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+  // ::ffff:0:a.b.c.d (SIIT, ::ffff:0:0:0/96) carries an IPv4 address.
+  if (g.slice(0, 4).every((group) => group === 0) && g[4] === 0xffff && g[5] === 0) {
     return blockedV4(v4From(g[6], g[7]));
   }
   // 2002::/16 6to4 carries an IPv4 address.
   if (g[0] === 0x2002) return blockedV4(v4From(g[1], g[2]));
-  // 2001::/32 Teredo, 2001:db8::/32 documentation.
-  if (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0x0db8)) return true;
+  // 2001::/23 IETF protocol assignments (includes Teredo), 2001:db8::/32 documentation.
+  if (g[0] === 0x2001 && (g[1] < 0x200 || g[1] === 0x0db8)) return true;
   if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
   if ((g[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
   if ((g[0] & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated)
