@@ -5,6 +5,7 @@ import { Button, EmptyState, ErrorState, Fab, Icon, PageHeader, Pill, SearchInpu
 import { formatMinutes, type MealType } from "../recipe/lib";
 import { useSetRecipeStatus } from "../recipe/queries";
 import { RecipePhoto } from "../recipe/RecipePhoto";
+import { ImportSheet } from "./ImportSheet";
 import { isNewToTry, type StatusView } from "./filter";
 import { useRecipeBox, type MealFilter } from "./queries";
 import styles from "./RecipesScreen.module.css";
@@ -50,6 +51,7 @@ export function RecipesScreen({ view, meal, query, onChange }: RecipesScreenProp
   const recipes = useRecipeBox(view, meal, query);
   const setStatus = useSetRecipeStatus();
   const navigate = useNavigate();
+  const [importOpen, setImportOpen] = useState(false);
   const items = recipes.data;
   const filtered = meal !== "all" || query.trim() !== "";
 
@@ -71,6 +73,7 @@ export function RecipesScreen({ view, meal, query, onChange }: RecipesScreenProp
     <div>
       <PageHeader
         title="Recipes"
+        aside={<Button onClick={() => setImportOpen(true)}>Import from link</Button>}
         sub={
           items ? (
             <span aria-live="polite">
@@ -176,6 +179,8 @@ export function RecipesScreen({ view, meal, query, onChange }: RecipesScreenProp
           })}
         </ul>
       )}
+
+      <ImportSheet open={importOpen} onClose={() => setImportOpen(false)} />
 
       <Fab
         label="New recipe"

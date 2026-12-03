@@ -32,7 +32,7 @@ export const site = {
   // Who runs the hosted service; named in the Privacy Policy and Terms.
   operator: "Alexandru Muresan",
   // Date the Privacy Policy and Terms last changed. Update it with every change.
-  legalUpdated: "2026-11-24",
+  legalUpdated: "2026-11-28",
   // URL of the waitlist Worker (see docs/host/waitlist.md). The form posts
   // `{ email, website }` as JSON; any 2xx is success. Empty means the waitlist is
   // not wired up, and the form says so.

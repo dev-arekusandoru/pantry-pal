@@ -7024,6 +7024,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recipes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a recipe from a link
+         * @description Opens a recipe web page and returns a DRAFT. Nothing is saved: send the draft to `POST /recipes` to keep it. The page must have schema.org/Recipe data (JSON-LD). Each ingredient line is parsed into `qty`, `qtyMax`, `unit`, `name`, `prepNote`, `optional` and `scalingExempt`. `match` names the household ingredient that fits, or is null. Nothing creates an ingredient: for a null `match`, find or create one, then send its id in the saved recipe. `steps[].links` lists the ingredient lines that each step names. `existing` lists household recipes that have the same source link; the draft is returned anyway. Errors: 400 for a link that is empty, too long, has a user name or password, or is not http or https. 422 when the page cannot be used; `error.details.reason` is `no_recipe` (no readable recipe data), `not_html` (not a web page), `fetch_failed` (network error, time out after 10 seconds, or a status that is not 2xx; `details.status` when known), `too_large` (more than 5 MB, or more than 200 ingredient lines or 100 steps) or `blocked_address` (the link points to a private or local address). 503 when the household already runs 3 imports.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ImportRecipeInput"];
+                };
+            };
+            responses: {
+                /** @description Recipe draft and household recipes with the same source link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecipeImport"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recipes/{idOrSlug}": {
         parameters: {
             query?: never;
@@ -9045,6 +9088,79 @@ export interface components {
             ingredientIndex: number;
             /** @description Amount used by this step, in the line's unit. Null/omitted = the whole line amount. */
             qty?: number | null;
+        };
+        RecipeImport: {
+            draft: components["schemas"]["RecipeImportDraft"];
+            /** @description Household recipes that have the same source link. */
+            existing: components["schemas"]["RecipeImportExisting"][];
+        };
+        RecipeImportDraft: {
+            title: string;
+            description: string | null;
+            /** @description Canonical link from the page when it is on the same site, else the link that was opened. */
+            sourceUrl: string;
+            /** @description Publisher name, else the site name without www. */
+            sourceName: string | null;
+            author: string | null;
+            /** @description Absolute URL of the source image. The image is not copied. */
+            imageUrl: string | null;
+            /** @description First number of the yield. Null when the page has none. */
+            servings: number | null;
+            /** @description Yield text that is not only a number, e.g. "1 loaf". */
+            yieldText: string | null;
+            prepMinutes: number | null;
+            cookMinutes: number | null;
+            totalMinutes: number | null;
+            cuisine: string | null;
+            mealTypes: components["schemas"]["MealType"][];
+            /** @description Lowercase, without duplicates, at most 15. */
+            tags: string[];
+            equipment: string[];
+            nutrition: components["schemas"]["NutritionInfo"] & unknown;
+            ingredients: components["schemas"]["RecipeImportIngredient"][];
+            steps: components["schemas"]["RecipeImportStep"][];
+        };
+        RecipeImportIngredient: {
+            /** @description The ingredient line as written, with white space cleaned. */
+            originalText: string;
+            /** @description Ingredient name parsed from the line, e.g. "yellow onion". */
+            name: string;
+            /** @description Quantity. Null when the line has none (to taste). */
+            qty: number | null;
+            /** @description Upper bound of a range ("1-2 heads" => qty 1, qtyMax 2). */
+            qtyMax: number | null;
+            /** @description Canonical unit when known, else the unit word as written, else null. */
+            unit: string | null;
+            /** @description Preparation and other notes, e.g. "diced" or "14 oz, drained". */
+            prepNote: string | null;
+            /** @description The line says the ingredient is optional. */
+            optional: boolean;
+            /** @description The line has no quantity and says "to taste", "for serving" or "as needed". */
+            scalingExempt: boolean;
+            /** @description Existing household ingredient that matches the name (name, alias, singular or plural, then shorter endings of the name). Null when none matches. Nothing is created. */
+            match: {
+                id: string;
+                name: string;
+            } | null;
+        };
+        RecipeImportStep: {
+            text: string;
+            /** @description Name of the section of the source page, if any. */
+            groupLabel: string | null;
+            imageUrl: string | null;
+            /** @description Ingredient lines that the step text names. `ingredientIndex` is the position in `ingredients`. Each link uses the whole line. */
+            links: {
+                ingredientIndex: number;
+            }[];
+        };
+        RecipeImportExisting: {
+            id: string;
+            slug: string;
+            title: string;
+        };
+        ImportRecipeInput: {
+            /** @description Link to a recipe web page. Only http and https links are accepted. */
+            url: string;
         };
         UpdateRecipeInput: {
             /** @description Recipe title. */

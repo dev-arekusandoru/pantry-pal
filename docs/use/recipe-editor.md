@@ -7,6 +7,9 @@ the only place where you change tags.
 
 - **New recipe**: on the Recipes tab, tap **New recipe**.
 - **Edit recipe**: on a recipe page, tap **Edit recipe**.
+- **Import from link**: on the Recipes tab, tap **Import from link**. The editor opens
+  with the recipe filled in. See
+  [Import a recipe from a link](recipes.md#import-a-recipe-from-a-link).
 
 The editor keeps the recipe status. To change the status, use the recipe page.
 The recipe page shows tags but does not change them.
@@ -25,6 +28,11 @@ The recipe page shows tags but does not change them.
 | **Equipment** | A comma-separated list. |
 | **Notes** | Free text. |
 | **Source name**, **Source URL** | Where the recipe came from. |
+| **Description** | A short summary. |
+| **Image URL** | The link of the photo. A small preview shows when the field is set. |
+| **Author** | Who wrote the recipe. |
+| **Cuisine** | For example, Thai. |
+| **Yield** | The yield in words, for example 1 loaf. |
 
 ## Add ingredient lines
 
