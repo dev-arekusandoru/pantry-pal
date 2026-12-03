@@ -414,6 +414,98 @@ export const scaledIngredientsResultSchema = z
   .openapi("ScaledIngredientsResult");
 
 // ---------------------------------------------------------------------------
+// Recipe import (from a link)
+// ---------------------------------------------------------------------------
+
+export const importRecipeInputSchema = z
+  .object({
+    url: z
+      .string()
+      .min(1)
+      .max(2048)
+      .describe("Link to a recipe web page. Only http and https links are accepted."),
+  })
+  .openapi("ImportRecipeInput");
+
+export const recipeImportIngredientSchema = z
+  .object({
+    originalText: z.string().describe("The ingredient line as written, with white space cleaned."),
+    name: z.string().describe('Ingredient name parsed from the line, e.g. "yellow onion".'),
+    qty: z.number().nullable().describe("Quantity. Null when the line has none (to taste)."),
+    qtyMax: z.number().nullable().describe('Upper bound of a range ("1-2 heads" => qty 1, qtyMax 2).'),
+    unit: z
+      .string()
+      .nullable()
+      .describe("Canonical unit when known, else the unit word as written, else null."),
+    prepNote: z
+      .string()
+      .nullable()
+      .describe('Preparation and other notes, e.g. "diced" or "14 oz, drained".'),
+    optional: z.boolean().describe("The line says the ingredient is optional."),
+    scalingExempt: z
+      .boolean()
+      .describe('The line has no quantity and says "to taste", "for serving" or "as needed".'),
+    match: z
+      .object({ id: z.string(), name: z.string() })
+      .nullable()
+      .describe(
+        "Existing household ingredient that matches the name (name, alias, singular or plural, then shorter endings of the name). Null when none matches. Nothing is created.",
+      ),
+  })
+  .openapi("RecipeImportIngredient");
+
+export const recipeImportStepSchema = z
+  .object({
+    text: z.string(),
+    groupLabel: z.string().nullable().describe("Name of the section of the source page, if any."),
+    imageUrl: z.string().nullable(),
+    links: z
+      .array(z.object({ ingredientIndex: z.number().int().nonnegative() }))
+      .describe(
+        "Ingredient lines that the step text names. `ingredientIndex` is the position in `ingredients`. Each link uses the whole line.",
+      ),
+  })
+  .openapi("RecipeImportStep");
+
+export const recipeImportDraftSchema = z
+  .object({
+    title: z.string(),
+    description: z.string().nullable(),
+    sourceUrl: z
+      .string()
+      .describe("Canonical link from the page when it is on the same site, else the link that was opened."),
+    sourceName: z.string().nullable().describe("Publisher name, else the site name without www."),
+    author: z.string().nullable(),
+    imageUrl: z.string().nullable().describe("Absolute URL of the source image. The image is not copied."),
+    servings: z.number().nullable().describe("First number of the yield. Null when the page has none."),
+    yieldText: z.string().nullable().describe('Yield text that is not only a number, e.g. "1 loaf".'),
+    prepMinutes: z.number().nullable(),
+    cookMinutes: z.number().nullable(),
+    totalMinutes: z.number().nullable(),
+    cuisine: z.string().nullable(),
+    mealTypes: z.array(mealTypeSchema),
+    tags: z.array(z.string()).describe("Lowercase, without duplicates, at most 15."),
+    equipment: z.array(z.string()),
+    nutrition: nutritionSchema.nullable().describe("Per-serving values that the page gives."),
+    ingredients: z.array(recipeImportIngredientSchema),
+    steps: z.array(recipeImportStepSchema),
+  })
+  .openapi("RecipeImportDraft");
+
+export const recipeImportExistingSchema = z
+  .object({ id: z.string(), slug: z.string(), title: z.string() })
+  .openapi("RecipeImportExisting");
+
+export const recipeImportSchema = z
+  .object({
+    draft: recipeImportDraftSchema,
+    existing: z
+      .array(recipeImportExistingSchema)
+      .describe("Household recipes that have the same source link."),
+  })
+  .openapi("RecipeImport");
+
+// ---------------------------------------------------------------------------
 // Query / param schemas
 // ---------------------------------------------------------------------------
 

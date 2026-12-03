@@ -131,3 +131,54 @@
   width: calc(100% - 12px);
   margin: 6px 6px 0;
 }
+
+.importForm {
+  display: grid;
+  gap: 12px;
+}
+
+.importField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.importLabel {
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-family: var(--font-note);
+}
+
+.importInput {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: var(--field-ring);
+  border-radius: var(--r-field);
+  background: var(--field-bg);
+  color: var(--ink);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+}
+
+.importHint {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.importError {
+  color: var(--danger-text);
+  font-weight: var(--fw-bold);
+}
+
+.importWarning {
+  font-weight: var(--fw-bold);
+}
+
+.importList {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+}
